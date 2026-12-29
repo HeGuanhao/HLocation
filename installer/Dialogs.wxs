@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Fragment>
-    <Binary Id="HLocationMark" SourceFile="winres\icon.ico" />
+    <Binary Id="HLocationMark" SourceFile="build\setup.ico" />
     <UI Id="HLocationUI">
       <!-- The UI DLL needs only action starts, errors and warnings. -->
       <EmbeddedUI SourceFile="$(var.RollbackUI)"
@@ -21,7 +21,7 @@
       <DialogRef Id="FilesInUse" />
       <DialogRef Id="MsiRMFilesInUse" />
       <DialogRef Id="PrepareDlg" />
-      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="CancelDlg" />
 
       <Dialog Id="HLInstall" Width="370" Height="270" Title="安装 HLocation">
         <Control Id="Mark" Type="Icon" X="17" Y="10" Width="36" Height="36" FixedSize="yes" IconSize="48" Text="HLocationMark" />
@@ -37,10 +37,10 @@
           <Publish Event="SpawnDialog" Value="HLNotice" Order="4" Condition="HLProblem" />
         </Control>
         <Control Id="FolderHint" Type="Text" X="19" Y="104" Width="332" Height="23" HideCondition="WIX_UPGRADE_DETECTED" Text="{\HLNote}选择父目录后自动创建 HLocation 文件夹。已内置定位运行环境。" />
-        <Control Id="UpgradeHint" Type="Text" X="19" Y="104" Width="332" Height="23" Hidden="yes" ShowCondition="WIX_UPGRADE_DETECTED" Text="{\HLNote}升级将沿用原有安装位置和快捷方式选项。" />
+        <Control Id="UpgradeHint" Type="Text" X="19" Y="104" Width="332" Height="23" Hidden="yes" ShowCondition="WIX_UPGRADE_DETECTED" Text="{\HLNote}升级将沿用原安装位置。可在下方调整快捷方式选项。" />
         <Control Id="Options" Type="Text" X="19" Y="130" Width="325" Height="15" Text="{\WixUI_Font_Title}安装选项" />
         <Control Id="Desktop" Type="CheckBox" X="20" Y="148" Width="320" Height="16" Property="HLDESKTOP" CheckBoxValue="1" Text="创建桌面快捷方式" />
-        <Control Id="Menu" Type="CheckBox" X="20" Y="169" Width="320" Height="16" Property="HLMENU" CheckBoxValue="1" Text="创建开始菜单快捷方式" />
+        <Control Id="Menu" Type="CheckBox" X="20" Y="169" Width="320" Height="16" Property="HLMENU" CheckBoxValue="1" Text="添加到开始菜单，方便搜索 HLocation" />
         <Control Id="Startup" Type="CheckBox" X="20" Y="190" Width="320" Height="16" Property="HLSTARTUP" CheckBoxValue="1" Text="登录 Windows 时自动启动 HLocation" />
         <Control Id="Note" Type="Text" X="19" Y="214" Width="332" Height="17" Text="{\HLNote}首次使用会检测 Apple 设备组件，并引导你完成手机设置。" />
         <Control Id="Bottom" Type="Line" X="0" Y="234" Width="370" Height="0" />
@@ -52,6 +52,30 @@
         </Control>
         <Control Id="Cancel" Type="PushButton" X="290" Y="242" Width="61" Height="20" Cancel="yes" Text="取消">
           <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <!-- The stock progress dialog gives both text controls only 10 units.
+           Allow for Chinese glyphs and a second line of action text before the bar. -->
+      <Dialog Id="HLProgress" Width="370" Height="270" Title="HLocation 安装程序" Modeless="yes">
+        <Control Id="Mark" Type="Icon" X="17" Y="10" Width="36" Height="36" FixedSize="yes" IconSize="48" Text="HLocationMark" />
+        <Control Id="Installing" Type="Text" X="61" Y="9" Width="290" Height="21" Text="{\HLHeading}正在安装 HLocation" HideCondition="Installed OR WIX_UPGRADE_DETECTED" />
+        <Control Id="Upgrading" Type="Text" X="61" Y="9" Width="290" Height="21" Text="{\HLHeading}正在升级 HLocation" Hidden="yes" ShowCondition="NOT Installed AND WIX_UPGRADE_DETECTED" />
+        <Control Id="Repairing" Type="Text" X="61" Y="9" Width="290" Height="21" Text="{\HLHeading}正在修复 HLocation" Hidden="yes" ShowCondition="Installed AND NOT (REMOVE = &quot;ALL&quot; OR WixUI_InstallMode = &quot;Remove&quot;)" />
+        <Control Id="Removing" Type="Text" X="61" Y="9" Width="290" Height="21" Text="{\HLHeading}正在卸载 HLocation" Hidden="yes" ShowCondition="Installed AND (REMOVE = &quot;ALL&quot; OR WixUI_InstallMode = &quot;Remove&quot;)" />
+        <Control Id="Version" Type="Text" X="62" Y="31" Width="290" Height="17" Text="{\HLNote}v[ProductVersion]    ·    Windows x64    ·    仅当前用户" />
+        <Control Id="Top" Type="Line" X="0" Y="53" Width="370" Height="0" />
+        <Control Id="Note" Type="Text" X="19" Y="73" Width="332" Height="21" Text="请稍候，完成后将自动进入下一步。" />
+        <Control Id="StatusLabel" Type="Text" X="19" Y="108" Width="40" Height="20" Text="状态：" />
+        <Control Id="ActionText" Type="Text" X="61" Y="108" Width="290" Height="30" NoPrefix="yes" Text="正在准备…">
+          <Subscribe Event="ActionText" Attribute="Text" />
+        </Control>
+        <Control Id="ProgressBar" Type="ProgressBar" X="19" Y="145" Width="332" Height="12" ProgressBlocks="yes" Text="进度">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+        <Control Id="Bottom" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Cancel" Type="PushButton" X="290" Y="242" Width="61" Height="20" Default="yes" Cancel="yes" Text="取消">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
         </Control>
       </Dialog>
 
@@ -106,7 +130,8 @@
         </Control>
       </Dialog>
       <InstallUISequence>
-        <Show Dialog="HLInstall" Before="ProgressDlg" Condition="NOT Installed" />
+        <Show Dialog="HLInstall" Before="HLProgress" Condition="NOT Installed" />
+        <Show Dialog="HLProgress" Before="ExecuteAction" />
         <Show Dialog="HLMaintenance" Before="HLInstall" Condition="Installed AND NOT RESUME AND NOT Preselected AND NOT REMOVE" />
         <Show Dialog="HLComplete" OnExit="success" />
       </InstallUISequence>

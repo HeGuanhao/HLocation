@@ -1,6 +1,7 @@
 """Build the private embedded runtime and generate a WiX inventory for it."""
 import hashlib
 import shutil
+import struct
 import sys
 import uuid
 from pathlib import Path
@@ -12,6 +13,20 @@ build = root / 'build'
 deps = build / 'deps'
 stage = Path(sys.argv[1]).resolve()
 stage.mkdir(parents=True, exist_ok=True)
+
+# MSI's Icon control stretches the first ICO entry (16 px), even with IconSize=48.
+# Give the wizard just the original 48 px frame. Keep all sizes for Explorer.
+icon = (root / 'winres/icon.ico').read_bytes()
+for i in range(struct.unpack_from('<H', icon, 4)[0]):
+    entry = 6 + i * 16
+    if icon[entry:entry+2] == bytes((48, 48)):
+        size, offset = struct.unpack_from('<II', icon, entry+8)
+        header = struct.pack('<HHH', 0, 1, 1) + icon[entry:entry+12] + struct.pack('<I', 22)
+        (build / 'setup.ico').write_bytes(header + icon[offset:offset+size])
+        break
+else:
+    raise ValueError('winres/icon.ico must contain a 48 px wizard icon')
+
 runtime = stage / 'runtime'
 with ZipFile(deps / 'portable.zip') as z:
     z.extractall(runtime)

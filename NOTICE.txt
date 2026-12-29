@@ -20,3 +20,9 @@ Online street map for mainland China: AMap / AutoNavi, https://www.amap.com/
 Global map data (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 Online geocoding by Nominatim, https://nominatim.openstreetmap.org/
 All third-party software remains subject to its own license.
+
+The Wuhan database in wuhan-data.js is adapted from © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright via the 2026-12-28 Geofabrik Hubei extract.
+https://download.geofabrik.de/asia/china/hubei.html
+The database is distributed under ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/
+Changes include selection, geometry simplification, categories and search aliases.

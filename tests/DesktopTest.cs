@@ -41,7 +41,7 @@ sealed partial class Window
                     await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
                 // Exercise the actual packaged JS using preview operations only.
                 var ui = await view.CoreWebView2.ExecuteScriptAsync(@"(() => {
-                  if(!domestic || !document.querySelector('img.leaflet-tile-loaded').src.startsWith('https://webrd02.is.autonavi.com/')) return 'base layer';
+                  if(!domestic || !document.querySelector('img.leaflet-tile-loaded').src.startsWith('https://wprd02.is.autonavi.com/')) return 'base layer';
                   const start=map.getCenter();
                   select(fromMap(start.lat,start.lng,true),'预览',false);
                   const original=[...selected.coords];

@@ -42,19 +42,19 @@ function switchMap(){
   if(tiles)tiles.remove();
   domestic=$('source').value==='cn';
   $('tilesError').hidden=true;
-  $('query').placeholder=domestic?'输入城市或高德经度,纬度':'搜索城市、地标或地址';
+  $('query').placeholder=domestic?'搜索武汉商圈、餐馆、城市或坐标':'搜索城市、地标或地址';
   if(!$('pair').value)$('crs').value=domestic?'gcj':'gps';
   $('results').hidden=true;$('query').value='';
   map.setView(toMap(center,domestic),map.getZoom(),{animate:false});
-  const layer=L.tileLayer(domestic?'https://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-    attribution:domestic?'© 高德地图 · GCJ-02':'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 贡献者</a>',
-    maxNativeZoom:domestic?18:19,maxZoom:20,updateWhenIdle:true,keepBuffer:1
-  });
+  const layer=Wuhan.mapTiles(domestic);
+  const credit='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a>';
+  layer.options.attribution=domestic?'© 高德地图 · GCJ-02 ｜ 武汉地标 '+credit:credit;
   tiles=layer;
   layer.on('loading',()=>goodTiles=badTiles=0);
   layer.on('tileload',()=>{if(tiles===layer){goodTiles++;$('tilesError').hidden=true;}});
   layer.on('tileerror',()=>{if(tiles===layer && ++badTiles>=3 && !goodTiles)$('tilesError').hidden=false;});
   layer.addTo(map);
+  updateDistricts();
   if(pin)pin.setLatLng(toMap(selected.coords,domestic));
   render();
 }
@@ -194,6 +194,15 @@ bridge?.addEventListener('message',e=>{
   if(last.busy==='clear' && !phone.busy && !phone.pending && phone.state==='ready')notify('已发送恢复指令，请用手机地图核对');
 });
 $('source').onchange=switchMap;
+function previewDistrict(place){
+  clearTimeout(clickTimer);
+  $('results').hidden=true;
+  $('cityList').hidden=true;
+  $('query').value=place.name;
+  select(place.coords,place.name,false,Wuhan.zoom(place));
+  notify('已预览，点“应用所选位置”发送');
+}
+const updateDistricts=Wuhan.attach(map,()=>domestic,toMap,previewDistrict);
 switchMap();
 setupSearch();
 bridge?.postMessage({action:'status'});

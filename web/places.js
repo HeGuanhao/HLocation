@@ -105,7 +105,42 @@ function setupSearch(){
     const line=document.createElement('small');line.textContent=t;
     results.replaceChildren(line);results.hidden=false;
   }
-  $('query').oninput=hide;
+  function localPlaces(query,submit){
+    const center=map.getCenter().wrap();
+    const hits=Wuhan.search(query,fromMap(center.lat,center.lng,domestic));
+    if(!hits.length)return false;
+    if(submit&&(hits.length===1||(hits[0].exact&&!hits[1].exact))){
+      previewDistrict(hits[0].place);return true;
+    }
+    hint('武汉地标 · 选择后仅预览');
+    for(const hit of hits){
+      const item=document.createElement('button'),detail=document.createElement('span');
+      item.textContent=hit.place.name;
+      detail.textContent=hit.detail;
+      item.appendChild(detail);
+      item.onclick=()=>previewDistrict(hit.place);
+      results.appendChild(item);
+    }
+    return true;
+  }
+  $('query').onfocus=()=>{
+    if(!domestic||$('query').value.trim())return;
+    hide();hint('武汉商圈 · 选择后仅预览');
+    const list=document.createElement('div');
+    list.className='wh-options';
+    for(const place of Wuhan.featured.slice(0,8)){
+      const item=document.createElement('button');
+      item.textContent=place.name;
+      item.onclick=()=>previewDistrict(place);
+      list.appendChild(item);
+    }
+    results.appendChild(list);
+  };
+  $('query').oninput=()=>{
+    hide();
+    const query=$('query').value.trim();
+    if(domestic&&query&&!/^[0-9+.,，\s-]+$/.test(query))localPlaces(query,false);
+  };
   $('search').onsubmit=async e=>{
     e.preventDefault();hide();
     const query=$('query').value.trim();
@@ -118,7 +153,8 @@ function setupSearch(){
       return;
     }
     if(domestic){
-      hint('可输入城市或经纬度。查找具体地址可用高德拾取器，复制完整经纬度后粘贴到这里。');
+      if(localPlaces(query,true))return;
+      hint('没有匹配到收录的武汉地标。可换个关键词，或从高德拾取器复制经纬度。');
       const link=document.createElement('a');
       link.href='https://lbs.amap.com/tools/picker/';link.target='_blank';link.rel='noopener';
       link.textContent='打开高德坐标拾取器 ↗';results.append(link);return;

@@ -15,7 +15,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("HLocation")]
 [assembly: AssemblyProduct("HLocation")]
 [assembly: AssemblyDescription("iPhone 定位工具")]
-[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.0.5.0")]
 
 sealed partial class Window : Form
 {

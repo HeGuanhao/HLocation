@@ -101,6 +101,10 @@ main{flex:1;min-width:0;position:relative;isolation:isolate}
 #cityList button{font-size:13px;padding:9px 4px}
 #results button{display:block;text-align:left;white-space:normal;width:100%;font-size:13px;padding:10px}
 #results button:hover{background:var(--fog)}
+#results button span{display:block;color:var(--muted);font-size:12px;margin-top:4px;font-weight:400}
+#results .wh-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:4px}
+#results .wh-options button{text-align:center;background:#f3eff9;color:#654593;padding:10px 4px}
+#results .wh-options button:hover{background:#e8def4}
 #results small{margin:8px}
 .mapButtons{position:absolute;right:22px;bottom:38px;display:grid;gap:11px;z-index:2}
 .mapButtons button{padding:0;width:44px;height:44px;display:flex}

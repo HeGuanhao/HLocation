@@ -1,5 +1,20 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const Wuhan = require('../web/wuhan');
+test('武汉商圈的别名、经纬度和附近餐饮结果',()=>{
+  const center=[30.490547,114.493363];
+  const first=q=>Wuhan.search(q,center)[0].place;
+  assert.deepEqual(first('武汉大悦城').coords,center);
+  assert.equal(first('光谷大悦城').name,'武汉大悦城');
+  assert.deepEqual(first('KIC PARK').coords,[30.486429,114.506382]);
+  assert.equal(first('光谷的创新天地').name,'光谷创新天地');
+  assert.equal(first('光谷天地').name,'光谷天地');
+  for(const [query,kind] of [['餐厅',2],['咖啡',3]]){
+    const hits=Wuhan.search(query,center);
+    assert.equal(hits.length,8);
+    assert.ok(hits.every(h=>h.place.kind===kind));
+  }
+});
 const {parsePair,fromMap,toMap,formatPoint,coarse,movePoint} = require('../web/places');
 test('默认四位，可展开六位，显示不影响发送精度',()=>{
   const p=[30.12345678,114.0012001];

@@ -26,6 +26,9 @@
     <Property Id="HLOLDMENU">
       <RegistrySearch Id="PrevMenu" Root="HKCU" Key="$(var.Settings)" Name="StartMenu" Type="raw" />
     </Property>
+    <Property Id="HLMENUCONFIGURED">
+      <RegistrySearch Id="PrevMenuChoice" Root="HKCU" Key="$(var.Settings)" Name="MenuChoiceRecorded" Type="raw" />
+    </Property>
     <Property Id="HLOLDSTARTUP">
       <RegistrySearch Id="PrevStartup" Root="HKCU" Key="$(var.Settings)" Name="Startup" Type="raw" />
     </Property>
@@ -37,7 +40,10 @@
                  Condition="HLOLDDIR AND (Installed OR WIX_UPGRADE_DETECTED)" />
     <SetProperty Id="HLDESKTOP" Value="1" After="AppSearch" Sequence="first"
                  Condition="NOT HLDESKTOP AND (HLOLDDESKTOP OR (NOT HLOLDDIR AND NOT Installed))" />
-    <SetProperty Id="HLMENU" Value="1" After="AppSearch" Sequence="first" Condition="NOT HLMENU AND HLOLDMENU" />
+    <!-- Pre-1.0.4 installs had no Start entry by default. Offer it once on upgrade.
+         Later upgrades and repairs keep an explicit opt-out. HLMENU=0 also wins. -->
+    <SetProperty Id="HLMENU" Value="1" After="AppSearch" Sequence="first"
+                 Condition="NOT HLMENU AND (HLOLDMENU OR (NOT Installed AND NOT HLMENUCONFIGURED))" />
     <SetProperty Id="HLSTARTUP" Value="1" After="AppSearch" Sequence="first" Condition="NOT HLSTARTUP AND HLOLDSTARTUP" />
     <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CheckExecution" Sequence="execute" />
 
@@ -48,6 +54,7 @@
           <Component Id="Application" Guid="78C70D50-C7FF-4318-8618-96A6328879A7">
             <File Id="HLocationExe" Source="$(var.Exe)" Name="HLocation.exe" />
             <RegistryValue Root="HKCU" Key="$(var.Settings)" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+            <RegistryValue Root="HKCU" Key="$(var.Settings)" Name="MenuChoiceRecorded" Value="1" Type="string" />
             <RemoveFolder Id="RemoveEmptyApplicationDir" On="uninstall" />
           </Component>
         </Directory>
