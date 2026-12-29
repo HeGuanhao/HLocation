@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([version]$Version='1.0.0', [string[]]$Libraries, [switch]$SkipMsi)
+param([version]$Version='1.0.3', [string[]]$Libraries, [switch]$SkipMsi)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {

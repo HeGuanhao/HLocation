@@ -1,3 +1,4 @@
+param([string]$UpgradeFrom)
 # Use only for a built copy of this project on a machine without HLocation.
 $ErrorActionPreference='Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -13,10 +14,19 @@ function Invoke-TestMsi([string]$Mode,[string]$Extra,[string]$Name) {
     if ($process.ExitCode -ne 0) { throw "$Name failed: $($process.ExitCode) $dir\$Name.log" }
     Write-Output "$Name passed"
 }
+$newPackage = $msi
+if ($UpgradeFrom) { $msi = (Get-Item -LiteralPath $UpgradeFrom).FullName }
 Invoke-TestMsi '/i' "INSTALLFOLDER=""$target"" HLDESKTOP=0 HLMENU=0 HLSTARTUP=0" 'install'
 $installed = (Get-ItemProperty -LiteralPath $reg).InstallDir.TrimEnd('\')
 if ($installed -ne $target) { throw "Unexpected installation path: $installed" }
 try {
+    if ($UpgradeFrom) {
+        $oldPackage = $msi
+        $msi = $newPackage
+        try { Invoke-TestMsi '/i' '' 'upgrade' } catch { $msi = $oldPackage; throw }
+        if ((Get-ItemProperty -LiteralPath $reg).InstallDir.TrimEnd('\') -ne $target) {throw 'Upgrade changed installation path'}
+        if ((Get-FileHash "$target\web\app.js").Hash -ne (Get-FileHash "$root\web\app.js").Hash) {throw 'Upgrade did not replace the map UI'}
+    }
     & "$target\runtime\python.exe" -B "$target\device.py" --verify
     if ($LASTEXITCODE -ne 0) { throw 'Runtime check failed' }
     foreach($file in @('web\leaflet\leaflet.js','web\index.html','HLocation.exe','WebView2Loader.dll','runtime\python312.zip')) {

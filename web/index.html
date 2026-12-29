@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://tile.openstreetmap.org data:; connect-src https://nominatim.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://tile.openstreetmap.org https://webrd02.is.autonavi.com data:; connect-src https://nominatim.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
 <title>HLocation · iPhone 定位</title>
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=103">
 </head>
 <body>
 <aside>
@@ -20,14 +20,18 @@
       <div id="help"><strong id="head"></strong><p id="hint"></p><div class="row"><button id="fix" class="solid"></button><button id="detail" class="text">查看图解 <i data-icon="right"></i></button></div></div>
       <button id="altDriver" class="text" hidden></button>
       <p id="note" role="status" hidden></p>
-      <div id="pending" hidden>尚未确认清除模拟。请接回原手机，重新检测并恢复真实定位。</div>
+      <div id="pending" role="alert" hidden></div>
+      <button id="verified" class="solid" hidden>已在手机地图确认真实位置</button>
     </section>
     <section class="target">
       <div class="row"><h2>目标位置</h2><button class="text" id="edit"><i data-icon="edit"></i>输入坐标</button></div>
-      <div class="selected"><i data-icon="pin"></i><div><h3 id="place">在地图上选择位置</h3><small id="coords">点击地图，或搜索想去的地点</small></div></div>
+      <div class="selected"><i data-icon="pin"></i><div><h3 id="place">在地图上选择位置</h3><small id="mapCoords" hidden></small><small id="coords">点击地图，或搜索想去的地点</small></div>
+        <button id="precision" class="text" title="切换坐标显示位数" hidden>四位</button>
+      </div>
+      <p id="accuracy" hidden></p>
       <form id="editor" hidden>
         <label>坐标类型<select id="crs"><option value="gps">GPS · WGS-84</option><option value="gcj">高德 / 腾讯 · GCJ-02（中国大陆）</option></select></label>
-        <label>经度，纬度<input id="pair" placeholder="例如 121.4737, 31.2304" autocomplete="off" required maxlength="60"></label>
+        <label>经度，纬度<input id="pair" placeholder="请尽量保留四位或更多小数" autocomplete="off" required maxlength="60"></label>
         <div class="row"><a href="https://lbs.amap.com/tools/picker" target="_blank" rel="noreferrer">打开高德拾取器 ↗</a><button class="outline">在地图预览</button></div>
         <small id="error" role="alert"></small>
       </form>
@@ -49,9 +53,18 @@
       <div id="results" class="surface" hidden></div>
     </div>
     <button id="cities" class="surface"><i data-icon="city"></i>常用城市<i data-icon="down"></i></button>
+    <select id="source" class="surface" aria-label="地图来源"><option value="cn">高德地图</option><option value="osm">全球地图</option></select>
     <div id="cityList" class="surface" hidden></div>
   </div>
   <div class="surface" id="mode"><span class="dot"></span><span id="modeText">地图预览</span></div>
+  <div class="surface" id="fine" hidden>
+    <button id="detailZoom" title="放大至街道并显示半径 50 米参考圈">精细选点</button>
+    <select id="step" aria-label="微调距离"><option value="5">5 米</option><option value="10" selected>10 米</option><option value="25">25 米</option><option value="50">50 米</option></select>
+    <button data-move="west" aria-label="向西微调" title="向西">←</button>
+    <button data-move="north" aria-label="向北微调" title="向北">↑</button>
+    <button data-move="south" aria-label="向南微调" title="向南">↓</button>
+    <button data-move="east" aria-label="向东微调" title="向东">→</button>
+  </div>
   <div id="tilesError" class="surface" hidden><span>底图加载失败，请检查网络。仍可手动输入坐标。</span><button class="text" id="reload">重新加载</button></div>
   <div class="mapButtons">
     <button class="surface" id="locate" title="回到所选位置" aria-label="回到所选位置"><i data-icon="focus"></i></button>
@@ -64,7 +77,7 @@
   <div class="guideBody"><nav id="nav"></nav><article><h2 id="chapter"></h2><div id="lesson"></div><div class="row" id="paging"><button id="prev" class="outline">上一步</button><button id="next" class="solid">下一步</button></div></article></div>
 </dialog>
 <script src="leaflet/leaflet.js"></script>
-<script src="guide.js"></script>
-<script src="app.js"></script>
-<script src="places.js"></script>
+<script src="guide.js?v=103"></script>
+<script src="places.js?v=103"></script>
+<script src="app.js?v=103"></script>
 </body></html>

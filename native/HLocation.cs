@@ -15,7 +15,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("HLocation")]
 [assembly: AssemblyProduct("HLocation")]
 [assembly: AssemblyDescription("iPhone 定位工具")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.3.0")]
 
 sealed partial class Window : Form
 {
@@ -181,7 +181,7 @@ sealed partial class Window : Form
                     "准备 Apple 手机支持组件", MessageBoxButtons.OKCancel, MessageBoxIcon.Information) == DialogResult.OK)
                     Browse("https://www.apple.com/itunes/download/win64");
                 break;
-            case "pair": case "check": case "reveal": case "clear": case "set":
+            case "pair": case "check": case "reveal": case "clear": case "set": case "verified":
                 if (!started || device.HasExited) return;
                 try { device.StandardInput.WriteLine(json.Serialize(obj)); }
                 catch (IOException) { Receive(null); }

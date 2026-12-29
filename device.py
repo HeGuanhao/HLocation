@@ -2,8 +2,11 @@
 import asyncio
 from contextlib import AsyncExitStack, suppress
 from dataclasses import dataclass
+from hashlib import sha256
 import json
 import math
+import os
+from pathlib import Path
 import sys
 from threading import Thread
 
@@ -18,6 +21,48 @@ class Phone:
 
 class DeviceError(Exception):
     """A message that can be shown without exposing device identifiers."""
+
+
+def device_tag(serial):
+    normalized = serial.replace('-', '').lower()
+    return sha256(('HLocation recovery v1/' + normalized).encode()).hexdigest()
+
+
+class Recovery:
+    """Write before set(). Only clear a matching marker after the stop request."""
+    def __init__(self, directory=None):
+        self.directory = directory
+        self.tags = set()
+        if directory is not None:
+            self.tags = {f.stem for f in directory.glob('*.pending')
+                         if len(f.stem) == 64 and all(c in '0123456789abcdef' for c in f.stem)}
+
+    def __contains__(self, serial):
+        return device_tag(serial) in self.tags
+
+    def __bool__(self):
+        return bool(self.tags)
+
+    def add(self, serial):
+        if serial in self:
+            return
+        tag = device_tag(serial)
+        if self.directory is not None:
+            try:
+                self.directory.mkdir(parents=True, exist_ok=True)
+                with (self.directory / (tag + '.pending')).open('xb') as f:
+                    f.write(b'1')
+                    f.flush()
+                    os.fsync(f.fileno())
+            except OSError as error:
+                raise DeviceError('无法保存断线恢复标记，已暂停发送。请检查磁盘空间及账户写入权限。') from error
+        self.tags.add(tag)
+
+    def discard(self, serial):
+        tag = device_tag(serial)
+        if self.directory is not None and tag in self.tags:
+            (self.directory / (tag + '.pending')).unlink(missing_ok=True)
+        self.tags.discard(tag)
 
 
 def point(command):
@@ -82,11 +127,13 @@ class AppleUSB:
 
 
 class Controller:
-    def __init__(self, usb, emit):
+    def __init__(self, usb, emit, recovery_dir=None):
         self.usb, self.emit = usb, emit
         self.phone = self.session = self.location = self.watcher = None
         self.position = None
-        self.unconfirmed = set()
+        self.unconfirmed = Recovery(recovery_dir)
+        self.retried = False
+        self.review = False
         self.generation = 0
         self.state = 'checking'
         self.last = None
@@ -97,7 +144,8 @@ class Controller:
         data = dict(state=self.state, busy=busy, note=note, generation=self.generation,
                     name=self.phone.name if self.phone else '',
                     version=self.phone.version if self.phone else '',
-                    active=self.position, pending=bool(self.unconfirmed))
+                    active=self.position, pending=bool(self.unconfirmed), review=self.review,
+                    other=bool(self.phone and self.unconfirmed and self.phone.serial not in self.unconfirmed))
         if data != self.last:
             self.emit(data)
             self.last = data
@@ -115,15 +163,46 @@ class Controller:
                 async with asyncio.timeout(5):
                     await stack.aclose()
 
+    async def open_location(self):
+        if self.session:
+            return
+        self.session = AsyncExitStack()
+        self.location, transport = await self.usb.open(self.phone.serial, self.session)
+        self.watcher = asyncio.create_task(transport.wait_disconnected())
+
     async def restore(self):
         await self.location.clear()
+        # DVT stop is one-way. Keep the connection open briefly to catch a loss
+        # during the write. Only a person checking Maps can verify the GPS fix.
+        await asyncio.sleep(0.25)
+        if self.watcher.done():
+            raise ConnectionError('disconnected during clear')
         self.unconfirmed.discard(self.phone.serial)
         self.position = None
+        self.retried = False
+
+    async def recover(self):
+        self.retried = True
+        self.generation += 1
+        self.report(busy='recover')
+        try:
+            async with asyncio.timeout(20):
+                await self.open_location()
+                await self.restore()
+        except Exception as error:
+            note = '自动恢复失败，请保持解锁并点“恢复真实定位”。' + ' (' + type(error).__name__ + ')'
+        else:
+            self.review = True
+            note = '已自动发送恢复指令。请打开 iPhone 地图核对蓝点。'
+        finally:
+            await self.release()
+        self.report('ready', note=note)
 
     async def lost(self, state, message):
         if self.phone:
             self.generation += 1
         self.phone = None
+        self.retried = self.review = False
         await self.release()
         self.report(state, note=message)
 
@@ -149,9 +228,9 @@ class Controller:
         if self.watcher and self.watcher.done():
             await self.release()
             self.generation += 1
-            self.report('interrupted', note='定位连接已断开。请重新检测并恢复真实定位。')
+            self.report('interrupted', note='定位连接已断开。请保持原手机连接并解锁。')
             return False
-        if action == 'poll' and self.phone and self.state in ('ready', 'interrupted', 'unsupported'):
+        if action == 'poll' and self.phone and self.state in ('ready', 'unsupported'):
             return self.state == 'ready'
         if action in ('pair', 'reveal') and not self.phone:
             raise DeviceError('手机已经更换，请重新检测。')
@@ -170,41 +249,51 @@ class Controller:
 
     async def command(self, data):
         action = data.get('action')
-        if action not in ('pair', 'reveal', 'set', 'clear', 'check', 'poll'):
+        if action not in ('pair', 'reveal', 'set', 'clear', 'check', 'poll', 'verified'):
             return
         try:
-            if action in ('pair', 'reveal', 'set', 'clear') and (
+            if action in ('pair', 'reveal', 'set', 'clear', 'verified') and (
                     not self.phone or data.get('generation') != self.generation):
                 raise DeviceError('连接已变化，请确认手机后重试。')
+            if action == 'verified':
+                if self.review:
+                    self.review = False
+                    self.generation += 1
+                self.report()
+                return
             if action in ('check', 'pair', 'reveal'):
                 self.report(busy=action)
             if action not in ('set', 'clear'):
-                await self.scan(action)
+                ready = await self.scan(action)
+                if (ready and not self.session and self.phone.serial in self.unconfirmed
+                        and not self.retried):
+                    await self.recover()
                 return
             coords = point(data) if action == 'set' else None
             if not await self.scan() or data['generation'] != self.generation:
                 return
             if self.unconfirmed and self.phone.serial not in self.unconfirmed:
                 raise DeviceError('请先接回之前的手机，恢复真实定位。')
+            if action == 'set' and self.review:
+                raise DeviceError('请先在 iPhone 地图核实真实位置，再继续选点。')
             if action == 'set' and self.unconfirmed and not self.position:
                 raise DeviceError('上次定位状态未知，请先恢复真实定位。')
             self.report(busy=action)
             async with asyncio.timeout(30):
-                if not self.session:
-                    self.session = AsyncExitStack()
-                    self.location, transport = await self.usb.open(self.phone.serial, self.session)
-                    self.watcher = asyncio.create_task(transport.wait_disconnected())
+                await self.open_location()
                 if coords is not None:
                     self.unconfirmed.add(self.phone.serial)
                     await self.location.set(*coords)
                     self.position = coords
                 else:
+                    was_interrupted = bool(self.unconfirmed) and not self.position
                     await self.restore()
+                    self.review = self.review or was_interrupted
             if action == 'clear':
                 await self.release()
             self.report('ready', note='已发送恢复指令，请在 iPhone 地图核实。' if not coords else '')
         except DeviceError as error:
-            if self.session and not self.location:
+            if self.session and not self.position:
                 await self.release()
             self.report(note=str(error))
         except Exception as error:
@@ -236,7 +325,8 @@ def output(data):
 
 
 async def run():
-    controller = Controller(AppleUSB(), output)
+    local = Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local')
+    controller = Controller(AppleUSB(), output, local / 'HLocation' / 'Recovery')
     loop, queue = asyncio.get_running_loop(), asyncio.Queue()
 
     def read():

@@ -16,6 +16,7 @@ pmd-pytcp, pmd-net-addr, pmd-net-proto, opack2: Python sources supplied in runti
 Python for Windows: https://www.python.org/ (runtime/LICENSE.txt)
 Microsoft WebView2 SDK: WebView2-LICENSE.txt and WebView2-NOTICE.txt
 Leaflet 1.9.4: web/leaflet/LICENSE and https://leafletjs.com/
-Map data (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+Online street map for mainland China: AMap / AutoNavi, https://www.amap.com/
+Global map data (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
 Online geocoding by Nominatim, https://nominatim.openstreetmap.org/
 All third-party software remains subject to its own license.

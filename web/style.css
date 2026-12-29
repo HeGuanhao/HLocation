@@ -46,6 +46,10 @@ section{padding:20px 23px;border-bottom:1px solid var(--line)}
 #help .solid{font-size:13px}
 #pending,#note{font-size:13px;margin-top:12px;color:#94541b;background:#fff6e6;border-radius:9px;padding:10px}
 #note.ok{color:var(--green);background:#e8f6ef}
+#verified{margin-top:10px;width:100%}
+.ready #help{background:#eaf6f1}
+.ready #steps{display:none}
+.ready #device:has(#verified:not([hidden])) #help,.ready #device:has(#pending:not([hidden])) #help{display:none}
 .target{border:none}
 .selected{margin:16px 0 20px}
 .selected i{color:var(--green)}
@@ -81,7 +85,19 @@ main{flex:1;min-width:0;position:relative;isolation:isolate}
 #search i{color:var(--muted)}
 #cities{height:50px;margin-left:auto}
 #cityList,#results{margin-top:9px;padding:7px;overflow:auto;max-height:52vh}
-#cityList{position:absolute;right:0;top:50px;width:310px;display:grid;grid-template-columns:repeat(4,1fr)}
+#cityList{position:absolute;right:119px;top:50px;width:310px;display:grid;grid-template-columns:repeat(4,1fr)}
+#source{flex:none;width:108px;height:50px;margin:0;font-weight:600;cursor:pointer}
+#fine{position:absolute;left:50%;bottom:82px;transform:translateX(-50%);padding:5px;display:flex;align-items:center;gap:3px;z-index:2}
+#fine select{width:70px;height:32px;margin:0;padding:2px 5px;cursor:pointer}
+#fine button{font-size:19px;padding:0;width:35px;height:34px;color:var(--green)}
+#fine #detailZoom{font-size:13px;width:auto;padding:0 8px}
+#fine button:hover{background:#e0f4ee}
+#fine:not([hidden])~#toast{bottom:143px}
+#precision{margin-left:auto;align-self:start}
+#mapCoords,#coords{font-variant-numeric:tabular-nums;white-space:pre}
+#accuracy{background:#fff5de;color:#895016;padding:8px;border-radius:8px;margin:0 0 12px}
+#results a{display:block;padding:6px 8px}
+@media(max-width:1050px){#source{width:94px}#cityList{right:99px}#search button{padding:0 8px}#search{gap:5px;padding-left:9px}#fine{left:44%}#fine button{width:29px}}
 #cityList button{font-size:13px;padding:9px 4px}
 #results button{display:block;text-align:left;white-space:normal;width:100%;font-size:13px;padding:10px}
 #results button:hover{background:var(--fog)}

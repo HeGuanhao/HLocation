@@ -1,8 +1,12 @@
 import asyncio
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import AsyncMock
 
-from device import Controller, DeviceError, Phone, point
+from device import Controller, DeviceError, Phone, Recovery, point
 
 
 class Coordinates(TestCase):
@@ -96,10 +100,125 @@ class TestSession(IsolatedAsyncioTestCase):
         self.assertEqual(len(self.usb.locations),1)
         self.usb.ids = ['a']
         await self.do('check')
+        self.assertEqual(len(self.usb.locations),2)
+        self.usb.locations[-1].clear.assert_awaited_once()
+        self.assertTrue(self.events[-1]['review'])
         await self.do('set')
-        self.assertEqual(len(self.usb.locations),1)
-        await self.do('clear')
+        self.assertEqual(len(self.usb.locations),2)
         self.assertFalse(self.events[-1]['pending'])
+        await self.do('verified')
+        await self.do('set')
+        self.assertEqual(len(self.usb.locations),3)
+
+    async def test_relaunch_after_process_loss(self):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp) / 'Recovery'
+            self.usb.ids = ['TEST-PHONE-123']
+            first = Controller(self.usb,self.events.append,directory)
+            await first.command(dict(action='check'))
+            await first.command(dict(action='set',lat=35.11111,lon=119.11111,generation=first.generation))
+            await first.release()  # discard transport without close() or a clear command
+            marker, = directory.iterdir()
+            self.assertEqual(marker.read_bytes(), b'1')
+            self.assertNotIn('TEST', marker.name)
+            self.usb.ids = ['other']
+            restarted = Controller(self.usb,self.events.append,directory)
+            await restarted.command(dict(action='check'))
+            self.assertTrue(self.events[-1]['other'])
+            self.assertTrue(marker.exists())
+            self.assertEqual(len(self.usb.locations),1)
+            self.usb.ids = ['testphone123']
+            await restarted.command(dict(action='poll'))
+            self.usb.locations[-1].clear.assert_awaited_once()
+            self.usb.locations[-1].set.assert_not_awaited()
+            self.assertTrue(self.events[-1]['review'])
+            self.assertFalse(marker.exists())
+            await restarted.command(dict(action='poll'))
+            self.assertEqual(len(self.usb.locations),2)
+            self.assertTrue(await restarted.close())
+
+    async def test_abrupt_process_exit_and_reopen(self):
+        script = """
+import asyncio, os, sys
+from pathlib import Path
+sys.path.insert(0,'tests')
+from test_device import USB
+from device import Controller
+async def interrupted():
+    ctrl=Controller(USB(), lambda data: None, Path(sys.argv[1]))
+    await ctrl.command({'action':'check'})
+    await ctrl.command({'action':'set','lat':1.23456,'lon':2.34567,'generation':ctrl.generation})
+    assert ctrl.position is not None
+    os._exit(73)
+asyncio.run(interrupted())
+"""
+        with TemporaryDirectory() as tmp:
+            result = await asyncio.to_thread(subprocess.run, [sys.executable, '-B','-c',script,tmp],
+                                             cwd=Path(__file__).resolve().parents[1],timeout=15)
+            self.assertEqual(result.returncode,73)
+            self.assertTrue(Recovery(Path(tmp)))
+            reopened = Controller(self.usb,self.events.append,Path(tmp))
+            await reopened.command(dict(action='check'))
+            self.usb.locations[-1].clear.assert_awaited_once()
+            self.assertTrue(self.events[-1]['review'])
+            self.assertFalse(Recovery(Path(tmp)))
+            await reopened.close()
+
+    async def test_auto_clear_failure_preserves_marker_and_manual_retry(self):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            Recovery(directory).add('a')
+            failed = Controller(self.usb,self.events.append,directory)
+            original = self.usb.open
+            self.usb.open = AsyncMock(side_effect=ConnectionError())
+            await failed.command(dict(action='check'))
+            self.assertIn('自动恢复失败', self.events[-1]['note'])
+            self.assertTrue(self.events[-1]['pending'])
+            await failed.command(dict(action='poll'))
+            self.usb.open.assert_awaited_once()
+            self.assertIn('a', Recovery(directory))
+            self.usb.open = original
+            await failed.command(dict(action='clear',generation=failed.generation))
+            self.assertFalse(Recovery(directory))
+            self.assertTrue(self.events[-1]['review'])
+            self.assertTrue(await failed.close())
+
+    async def test_storage_error_blocks_simulation(self):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp) / 'Recovery'
+            directory.write_text('not a directory')
+            controller = Controller(self.usb,self.events.append,directory)
+            await controller.command(dict(action='check'))
+            await controller.command(dict(action='set',lat=0,lon=1,generation=controller.generation))
+            self.assertIn('暂停发送',self.events[-1]['note'])
+            self.usb.locations[-1].set.assert_not_awaited()
+            await controller.close()
+
+    async def test_disconnect_during_clear(self):
+        await self.do('set')
+        self.usb.locations[0].clear.side_effect = self.usb.disconnect.set
+        await self.do('clear')
+        self.assertTrue(self.events[-1]['pending'])
+        self.assertIsNone(self.events[-1]['active'])
+        await self.do('poll')
+        self.assertTrue(self.events[-1]['review'])
+        self.assertFalse(self.events[-1]['pending'])
+
+    async def test_marker_before_initial_set_and_normal_cleanup(self):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            original = self.usb.open
+            async def inspect(serial,stack):
+                loc, transport = await original(serial,stack)
+                loc.set.side_effect = lambda *args: self.assertIn('a', Recovery(directory))
+                return loc,transport
+            self.usb.open=inspect
+            normal=Controller(self.usb,self.events.append,directory)
+            await normal.command(dict(action='check'))
+            await normal.command(dict(action='set',lat=2,lon=3,generation=normal.generation))
+            self.assertEqual(normal.position,(2,3))
+            self.assertTrue(await normal.close())
+            self.assertFalse(Recovery(directory))
 
     async def test_interruption(self):
         await self.do('set')

@@ -36,18 +36,46 @@ const cities={
   '昆明':[25.0389,102.7183],'贵阳':[26.647,106.63],'南宁':[22.817,108.367],'南昌':[28.682,115.858],
   '沈阳':[41.8057,123.4315],'大连':[38.914,121.615],'哈尔滨':[45.8,126.535],'长春':[43.817,125.324]
 };
-if(typeof module==='object')module.exports={gps,parsePair};
-else setupSearch();
+function toMap(coords,domestic){
+  const [lat,lon]=coords;
+  if(!domestic || lon<72 || lon>138 || lat<0.8 || lat>56)return coords;
+  let a=lat,b=lon;
+  for(let i=0;i<3;i++){
+    const [y,x]=gps(b,a);
+    a+=lat-y; b+=lon-x;
+  }
+  return [a,b];
+}
+function fromMap(lat,lon,domestic){
+  return domestic && lon>=72 && lon<=138 && lat>=0.8 && lat<=56?gps(lon,lat):[lat,lon];
+}
+// Translate the stored GPS point in metres on the local WGS-84 ellipsoid.
+function movePoint([lat,lon],direction,metres){
+  const rad=Math.PI/180, phi=lat*rad, e=0.00669437999014;
+  const m=1-e*Math.sin(phi)**2, n=6378137/Math.sqrt(m);
+  const east=direction==='east'?1:direction==='west'?-1:0;
+  const north=direction==='north'?1:direction==='south'?-1:0;
+  const deltaLat=north*metres/(rad*n*(1-e)/m);
+  const deltaLon=east*metres/(rad*n*Math.cos(phi));
+  return [lat+deltaLat,((lon+deltaLon+540)%360)-180];
+}
+function formatPoint([lat,lon],digits=4){
+  return lon.toFixed(digits)+'，'+lat.toFixed(digits);
+}
+function coarse(text){
+  return text.trim().split(/\s*[,，]\s*|\s+/).some(n=>(n.split('.')[1]||'').length<4);
+}
+if(typeof module==='object')module.exports={gps,parsePair,toMap,fromMap,movePoint,formatPoint,coarse};
 function setupSearch(){
   $('edit').onclick=()=>{
     $('editor').hidden=!$('editor').hidden;
-    if(!$('editor').hidden){$('pair').focus();$('pair').select();}
+    if(!$('editor').hidden){$('pair').focus();$('pair').select();$('editor').scrollIntoView({block:'nearest'});}
   };
   $('editor').onsubmit=e=>{
     e.preventDefault();
     try{
       const gcj=$('crs').value==='gcj';
-      select(parsePair($('pair').value,gcj),gcj?'高德坐标 · 近似转换':'手动坐标',false,17);
+      select(parsePair($('pair').value,gcj),gcj?'高德坐标 · 近似转换':'手动坐标',false,18,coarse($('pair').value));
       $('editor').hidden=true;
       $('error').textContent='';
       notify('已预览，点“应用所选位置”发送');
@@ -62,7 +90,7 @@ function setupSearch(){
   };
   function visitCity(name){
     hide(); $('query').value=name;
-    map.setView(cities[name],13);
+    map.setView(domestic?cities[name]:fromMap(...cities[name],true),13);
     notify('已移至'+name+'，请单击地图选择具体位置');
   }
   for(const name of Object.keys(cities)){
@@ -85,9 +113,15 @@ function setupSearch(){
     const city=query.replace(/市$/,'');
     if(Object.hasOwn(cities,city))return visitCity(city);
     if(/^[0-9+.,，\s-]+$/.test(query)){
-      try{select(parsePair(query),'GPS 坐标',false,17);notify('已预览，点“应用所选位置”发送');}
+      try{select(parsePair(query,domestic),domestic?'高德坐标':'GPS 坐标',false,18,coarse(query));notify('已预览，点“应用所选位置”发送');}
       catch(err){hint(err.message);}
       return;
+    }
+    if(domestic){
+      hint('可输入城市或经纬度。查找具体地址可用高德拾取器，复制完整经纬度后粘贴到这里。');
+      const link=document.createElement('a');
+      link.href='https://lbs.amap.com/tools/picker/';link.target='_blank';link.rel='noopener';
+      link.textContent='打开高德坐标拾取器 ↗';results.append(link);return;
     }
     if(!cache.has(query)){
       if(performance.now()-last<1200 || $('find').disabled)return notify('请稍后再搜索');
