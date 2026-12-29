@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://tile.openstreetmap.org data:; connect-src https://nominatim.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<title>HLocation · iPhone 定位</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <header><img src="mark.svg" width="38" height="38" alt=""><strong>HLocation</strong><button class="text" id="guide"><i data-icon="book"></i>使用指南</button></header>
+  <div class="body">
+    <section id="device">
+      <div class="row"><h2>我的 iPhone</h2><button class="text" id="check"><i data-icon="refresh"></i>重新检测</button></div>
+      <div class="phone"><span class="phoneicon"><i data-icon="phone"></i></span><div><h3 id="model">正在检测设备</h3><small id="state">检查 Apple 设备服务…</small></div><b class="led"></b></div>
+      <div id="steps"></div>
+      <div id="help"><strong id="head"></strong><p id="hint"></p><div class="row"><button id="fix" class="solid"></button><button id="detail" class="text">查看图解 <i data-icon="right"></i></button></div></div>
+      <button id="altDriver" class="text" hidden></button>
+      <p id="note" role="status" hidden></p>
+      <div id="pending" hidden>尚未确认清除模拟。请接回原手机，重新检测并恢复真实定位。</div>
+    </section>
+    <section class="target">
+      <div class="row"><h2>目标位置</h2><button class="text" id="edit"><i data-icon="edit"></i>输入坐标</button></div>
+      <div class="selected"><i data-icon="pin"></i><div><h3 id="place">在地图上选择位置</h3><small id="coords">点击地图，或搜索想去的地点</small></div></div>
+      <form id="editor" hidden>
+        <label>坐标类型<select id="crs"><option value="gps">GPS · WGS-84</option><option value="gcj">高德 / 腾讯 · GCJ-02（中国大陆）</option></select></label>
+        <label>经度，纬度<input id="pair" placeholder="例如 121.4737, 31.2304" autocomplete="off" required maxlength="60"></label>
+        <div class="row"><a href="https://lbs.amap.com/tools/picker" target="_blank" rel="noreferrer">打开高德拾取器 ↗</a><button class="outline">在地图预览</button></div>
+        <small id="error" role="alert"></small>
+      </form>
+      <label class="switch"><span>单击地图立即改定位</span><input type="checkbox" id="direct" checked><span class="slider"></span></label>
+      <p id="modeHint"></p>
+    </section>
+  </div>
+  <footer>
+    <div id="active" hidden></div>
+    <button class="solid large" id="apply" disabled><i data-icon="send"></i><span>应用所选位置</span></button>
+    <button class="outline large" id="clear" disabled><i data-icon="undo"></i>恢复真实定位</button>
+  </footer>
+</aside>
+<main>
+  <div id="map" aria-label="选点地图"></div>
+  <div class="top">
+    <div class="searchbox">
+      <form id="search" class="surface"><i data-icon="search"></i><input id="query" type="search" placeholder="搜索城市、地标或地址" aria-label="地点" maxlength="100" autocomplete="off"><button class="solid" id="find">搜索</button></form>
+      <div id="results" class="surface" hidden></div>
+    </div>
+    <button id="cities" class="surface"><i data-icon="city"></i>常用城市<i data-icon="down"></i></button>
+    <div id="cityList" class="surface" hidden></div>
+  </div>
+  <div class="surface" id="mode"><span class="dot"></span><span id="modeText">地图预览</span></div>
+  <div id="tilesError" class="surface" hidden><span>底图加载失败，请检查网络。仍可手动输入坐标。</span><button class="text" id="reload">重新加载</button></div>
+  <div class="mapButtons">
+    <button class="surface" id="locate" title="回到所选位置" aria-label="回到所选位置"><i data-icon="focus"></i></button>
+    <div class="surface"><button id="plus" title="放大" aria-label="放大"><i data-icon="plus"></i></button><button id="minus" title="缩小" aria-label="缩小"><i data-icon="minus"></i></button></div>
+  </div>
+  <div id="toast" role="status" hidden></div>
+</main>
+<dialog id="manual">
+  <div class="row title"><h2>使用指南</h2><button aria-label="关闭指南" id="close"><i data-icon="x"></i></button></div>
+  <div class="guideBody"><nav id="nav"></nav><article><h2 id="chapter"></h2><div id="lesson"></div><div class="row" id="paging"><button id="prev" class="outline">上一步</button><button id="next" class="solid">下一步</button></div></article></div>
+</dialog>
+<script src="leaflet/leaflet.js"></script>
+<script src="guide.js"></script>
+<script src="app.js"></script>
+<script src="places.js"></script>
+</body></html>

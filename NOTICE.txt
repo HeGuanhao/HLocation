@@ -1,0 +1,21 @@
+HLocation
+Windows desktop location simulation for personal development and testing.
+
+HLocation source and build instructions: https://github.com/HeGuanhao/HLocation
+HLocation is provided under GPL-3.0-or-later, without warranty. See LICENSE.
+The desktop installer UI is adapted from the author's HShell installer.
+No affiliation with Apple Inc., Microsoft Corporation, GitHub or any map provider is implied.
+
+The Python device service and Python dependencies are included in source form in device.py
+and runtime/. Package metadata and bundled licenses are under runtime/*.dist-info/.
+Exact distribution versions and hashes are listed in requirements.txt. The installer does
+not include Apple device drivers. Apple Devices is installed separately from Microsoft Store.
+
+pymobiledevice3: https://github.com/doronz88/pymobiledevice3 (GPL-3.0-or-later)
+pmd-pytcp, pmd-net-addr, pmd-net-proto, opack2: Python sources supplied in runtime/.
+Python for Windows: https://www.python.org/ (runtime/LICENSE.txt)
+Microsoft WebView2 SDK: WebView2-LICENSE.txt and WebView2-NOTICE.txt
+Leaflet 1.9.4: web/leaflet/LICENSE and https://leafletjs.com/
+Map data (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+Online geocoding by Nominatim, https://nominatim.openstreetmap.org/
+All third-party software remains subject to its own license.

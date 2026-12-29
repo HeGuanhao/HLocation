@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?define Settings = "Software\HeGuanhao\HLocation\Installer" ?>
+  <Package Name="HLocation" Manufacturer="HeGuanhao" Version="$(var.Version)"
+           ProductCode="$(var.ProductCode)" UpgradeCode="06B2C6B2-A9EB-4906-B371-170CC6556148"
+           Language="2052" Codepage="936" Scope="perUser" InstallerVersion="500" Compressed="yes">
+    <SummaryInformation Description="HLocation iPhone 定位工具" Manufacturer="HeGuanhao" Codepage="936" />
+    <MajorUpgrade Schedule="afterInstallInitialize" MigrateFeatures="no"
+                  DowngradeErrorMessage="HL1011 · 已安装更新的 HLocation，无法降级。请使用最新的安装包。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="HLocation.ico" SourceFile="winres\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="HLocation.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+    <Property Id="REBOOT" Value="ReallySuppress" />
+    <Launch Condition="Installed OR (VersionNT64 &gt;= 603 AND NOT ALLUSERS)"
+            Message="HL1012 · 请在 Windows 10 / 11 x64 上为当前用户安装 HLocation。" />
+
+    <!-- AppSearch reads the previous per-user installation. -->
+    <Property Id="HLOLDDIR">
+      <RegistrySearch Id="PrevPath" Root="HKCU" Key="$(var.Settings)" Name="InstallDir" Type="raw" />
+    </Property>
+    <Property Id="HLOLDDESKTOP">
+      <RegistrySearch Id="PrevDesktop" Root="HKCU" Key="$(var.Settings)" Name="Desktop" Type="raw" />
+    </Property>
+    <Property Id="HLOLDMENU">
+      <RegistrySearch Id="PrevMenu" Root="HKCU" Key="$(var.Settings)" Name="StartMenu" Type="raw" />
+    </Property>
+    <Property Id="HLOLDSTARTUP">
+      <RegistrySearch Id="PrevStartup" Root="HKCU" Key="$(var.Settings)" Name="Startup" Type="raw" />
+    </Property>
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="HLDESKTOP" Secure="yes" />
+    <Property Id="HLMENU" Secure="yes" />
+    <Property Id="HLSTARTUP" Secure="yes" />
+    <SetProperty Id="INSTALLFOLDER" Value="[HLOLDDIR]" After="AppSearch" Sequence="first"
+                 Condition="HLOLDDIR AND (Installed OR WIX_UPGRADE_DETECTED)" />
+    <SetProperty Id="HLDESKTOP" Value="1" After="AppSearch" Sequence="first"
+                 Condition="NOT HLDESKTOP AND (HLOLDDESKTOP OR (NOT HLOLDDIR AND NOT Installed))" />
+    <SetProperty Id="HLMENU" Value="1" After="AppSearch" Sequence="first" Condition="NOT HLMENU AND HLOLDMENU" />
+    <SetProperty Id="HLSTARTUP" Value="1" After="AppSearch" Sequence="first" Condition="NOT HLSTARTUP AND HLOLDSTARTUP" />
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CheckExecution" Sequence="execute" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="HLocation">
+
+          <Component Id="Application" Guid="78C70D50-C7FF-4318-8618-96A6328879A7">
+            <File Id="HLocationExe" Source="$(var.Exe)" Name="HLocation.exe" />
+            <RegistryValue Root="HKCU" Key="$(var.Settings)" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+            <RemoveFolder Id="RemoveEmptyApplicationDir" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopIcon" Guid="1079C138-A5D9-42DB-A0D7-C336DBD1F0B5" Condition="HLDESKTOP = &quot;1&quot;">
+        <Shortcut Id="DesktopLink" Name="HLocation" Description="HLocation iPhone 定位工具" Target="[#HLocationExe]" WorkingDirectory="INSTALLFOLDER" Icon="HLocation.ico" />
+        <RegistryValue Root="HKCU" Key="$(var.Settings)" Name="Desktop" Type="string" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="MenuIcon" Guid="3DEF702C-3B7B-47C3-A8B9-4B27E6935AF2" Condition="HLMENU = &quot;1&quot;">
+        <Shortcut Id="MenuLink" Name="HLocation" Description="HLocation iPhone 定位工具" Target="[#HLocationExe]" WorkingDirectory="INSTALLFOLDER" Icon="HLocation.ico" />
+        <RegistryValue Root="HKCU" Key="$(var.Settings)" Name="StartMenu" Type="string" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <StandardDirectory Id="StartupFolder">
+      <Component Id="StartupIcon" Guid="F0477FD2-AC1F-42F2-A8CB-B39C3171B8B5" Condition="HLSTARTUP = &quot;1&quot;">
+        <Shortcut Id="StartupLink" Name="HLocation" Description="HLocation iPhone 定位工具" Target="[#HLocationExe]" WorkingDirectory="INSTALLFOLDER" Icon="HLocation.ico" />
+        <RegistryValue Root="HKCU" Key="$(var.Settings)" Name="Startup" Type="string" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <Feature Id="Main" Title="HLocation" Level="1" AllowAbsent="no">
+      <ComponentRef Id="Application" /><ComponentGroupRef Id="Payload" />
+      <ComponentRef Id="DesktopIcon" />
+      <ComponentRef Id="MenuIcon" />
+      <ComponentRef Id="StartupIcon" />
+    </Feature>
+
+    <Binary Id="SetupActions" SourceFile="$(var.Actions)" />
+    <CustomAction Id="DetectDesktop" BinaryRef="SetupActions" DllEntry="DetectDesktop" Execute="firstSequence" Return="check" />
+    <CustomAction Id="BrowseParent" BinaryRef="SetupActions" DllEntry="BrowseParent" Execute="immediate" Return="check" />
+    <CustomAction Id="CheckSelection" BinaryRef="SetupActions" DllEntry="CheckSelection" Execute="immediate" Return="check" />
+    <CustomAction Id="CheckExecution" BinaryRef="SetupActions" DllEntry="CheckExecution" Execute="immediate" Return="check" />
+    <CustomAction Id="LaunchHLocation" FileRef="HLocationExe" ExeCommand="" Execute="immediate" Return="asyncNoWait" Impersonate="yes" />
+    <InstallUISequence>
+      <Custom Action="DetectDesktop" Before="CostFinalize" Condition="WIX_UPGRADE_DETECTED AND NOT HLDESKTOP" />
+    </InstallUISequence>
+    <InstallExecuteSequence>
+      <Custom Action="DetectDesktop" Before="CostFinalize" Condition="WIX_UPGRADE_DETECTED AND NOT HLDESKTOP" />
+      <Custom Action="CheckExecution" Before="InstallValidate" Condition="NOT UPGRADINGPRODUCTCODE" />
+
+    </InstallExecuteSequence>
+    <UIRef Id="HLocationUI" />
+  </Package>
+</Wix>
